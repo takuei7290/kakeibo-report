@@ -3,7 +3,7 @@
 家計簿の CSV を読み込んで、月次レポートの Excel を出力するツール。
 pandas = 集計、openpyxl = 見た目、と役目を分ける。
 
-## 今日のゴール
+## ゴール
 
 **Step 0〜6 をやりきって、pandas と openpyxl の両方を一通り触る。**
 
@@ -18,9 +18,9 @@ data/sample.csv  ──(uv run kakeibo-report)──▶  output/report.xlsx
 |---|---|
 | Step 0〜3：読む → 集計する → Excel に書く | Step 4〜6：見た目 → グラフ → 条件付き書式 |
 
-「追加」の Step（本物のカード明細など）は別の日にまわす。
+「追加」の Step（本物のカード明細など）は Step 6 のあとに行う。
 
-## ファイル構成（今日の完成形）
+## ファイル構成（Step 6 までの完成形）
 
 ```
 kakeibo-report/
@@ -31,7 +31,7 @@ kakeibo-report/
 ├ src/kakeibo_report/
 │  ├ __init__.py           main()：下の関数を順に呼ぶだけ
 │  ├ load.py               CSV を読んで DataFrame を返す          （pandas）
-│  ├ summarize.py          集計した DataFrame を返す              （pandas）
+│  ├ summarize.py          集計した Series / DataFrame を返す     （pandas）
 │  ├ export.py             DataFrame を Excel の複数シートに書く   （pandas → openpyxl の橋わたし）
 │  └ decorate.py           書式・グラフ・条件付き書式を付ける      （openpyxl）
 ├ docs/
@@ -41,7 +41,7 @@ kakeibo-report/
 ```
 
 - 最初は `__init__.py` 1 つに全部書いてもよい。動いたらファイルに分ける
-- 今日はクラスを作らない。関数をつなぐだけ
+- クラスは作らない。関数をつなぐだけ
 - `decorate.py` が長くなったら、`style.py`（Step 4）・`chart.py`（Step 5）・`highlight.py`（Step 6）に分けてよい
 
 ## 関数の役目
@@ -49,8 +49,8 @@ kakeibo-report/
 | ファイル | 関数（案） | 受け取る | 返す | 主に使うもの | Step |
 |---|---|---|---|---|---|
 | `load.py` | `load_csv(path)` | CSV のパス | 明細の DataFrame | `pd.read_csv`、`parse_dates` | 1 |
-| `summarize.py` | `by_category(df)` | 明細 | カテゴリ別の合計 | `groupby` → `sum` | 2 |
-| `summarize.py` | `by_month(df)` | 明細 | 月 × カテゴリの表 | `pivot_table` | 2 |
+| `summarize.py` | `by_category(df)` | 明細 | カテゴリ別の合計（Series、index がカテゴリ） | `groupby` → `sum` | 2 |
+| `summarize.py` | `by_month(df)` | 明細 | 縦カテゴリ × 横月の表（DataFrame） | `dt.to_period`、`assign`、`pivot_table` | 2 |
 | `export.py` | `write_report(path, detail, summaries)` | 出力先と DataFrame | なし（ファイルを作る） | `pd.ExcelWriter`、`to_excel(sheet_name=...)` | 3 |
 | `decorate.py` | `style_sheets(wb)` | Workbook | なし（中身を書き換える） | `Font`、`PatternFill`、`column_dimensions`、`number_format` | 4 |
 | `decorate.py` | `add_charts(wb)` | Workbook | なし | `PieChart`、`BarChart`、`Reference` | 5 |
@@ -82,17 +82,17 @@ main()
 
 ## 作る順番
 
-| Step | やること | 動いたかの確かめ方 | 目安 |
-|---|---|---|---|
-| 0 | `data/sample.csv` を作る | VSCode で開いて、列がそろっている | 30 分 |
-| 1 | `load_csv` を書いて `print(df)` / `df.info()` | 日付の列の型が `datetime` になっている | 30 分 |
-| 2 | `by_category` と `by_month` を書いて `print` | 合計を手で 1〜2 個計算して一致する | 1 時間 |
-| 3 | `.gitignore` に `output/` を足す → `write_report` を書く | Excel を開くとシートが 2 枚あり、数字が合っている | 45 分 |
-| 4 | `style_sheets`：ヘッダーの色・太字、`¥#,##0`、列幅 | Excel でヘッダーに色、金額に ¥ とカンマ | 1 時間 |
-| 5 | `add_charts`：円グラフ・棒グラフ | Excel にグラフが 2 つ出て、数字と形が合う | 1 時間 |
-| 6 | `highlight_over_budget`：予算オーバーを赤 | 予算をわざと低くすると赤くなり、上げると消える | 45 分 |
+| Step | やること | 動いたかの確かめ方 |
+|---|---|---|
+| 0 | `data/sample.csv` を作る | VSCode で開いて、列がそろっている |
+| 1 | `load_csv` を書いて `print(df)` / `df.info()` | 日付の列の型が `datetime` になっている |
+| 2 | `by_category` と `by_month` を書いて `print` | 合計を手で 1〜2 個計算して一致する |
+| 3 | `.gitignore` に `output/` を足す → `write_report` を書く | Excel を開くとシートが 2 枚あり、数字が合っている |
+| 4 | `style_sheets`：ヘッダーの色・太字、`¥#,##0`、列幅 | Excel でヘッダーに色、金額に ¥ とカンマ |
+| 5 | `add_charts`：円グラフ・棒グラフ | Excel にグラフが 2 つ出て、数字と形が合う |
+| 6 | `highlight_over_budget`：予算オーバーを赤 | 予算をわざと低くすると赤くなり、上げると消える |
 
-合計 6 時間ほど。Step ごとにブランチ → PR → マージする（まとめてもよいが、1 Step 1 PR のほうがレビューしやすい）。
+Step ごとにブランチ → PR → マージする（まとめてもよいが、1 Step 1 PR のほうがレビューしやすい）。
 
 ## 後で決めること
 
@@ -103,6 +103,17 @@ main()
 - カテゴリの種類：5〜7 個ほど（候補：食費・日用品・交通・娯楽・光熱費・通信・その他）
 - 何か月分にするか：月別の集計・棒グラフを試すため、**2〜3 か月分**にまたがるとよい
 - 予算オーバーを試すため、どこかのカテゴリ・月で**わざと使いすぎ**の行を入れておく
+
+### Step 2 で決めたこと（済）
+
+| 決めたこと | 結果 | 理由 |
+|---|---|---|
+| 「月」の作り方 | `dt.to_period("M")`（`period[M]` 型） | `to_excel` でもそのまま `2026-10` と書ける |
+| 元の df を変えるか | 変えない。`df.assign(月=…)` のコピーで集計する | 「一覧」シートの明細に「月」の列を混ぜないため |
+| `by_month` の向き | 縦カテゴリ × 横月 | Step 6 で「この行の予算は ○ 円」と考えやすい |
+| 空のマス | `fill_value=0` | 使っていない月は 0 円 |
+| 合計の行・列（`margins`） | 付けない | Step 5・6 で「合計」行がグラフや予算チェックに混ざらないように |
+| `by_category` の並び順 | カテゴリ名の順のまま | Step 5 の円グラフで必要なら `sort_values` を足す |
 
 ### Step 3 で決める
 
@@ -115,6 +126,6 @@ main()
 - Step 5：グラフを「グラフ」シートにまとめるか、「集計」シートの横に置くか
 - Step 6：予算をどこに持つか（コードの中の辞書か、`data/budget.csv` か）、「月 × カテゴリ」のどのセルに色を付けるか
 
-### 別の日に決める
+### 「追加」の Step で決める
 
 - 追加：本物のカード明細の文字コード・列名の違いをどう吸収するか、店名からカテゴリを振る方法、前月との比較

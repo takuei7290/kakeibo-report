@@ -18,7 +18,7 @@ data/sample.csv  ──(uv run ...)──▶  output/report_YYYY-MM.xlsx
 ## 環境
 
 - uv で管理する（`uv add` / `uv run`）。Python 3.12
-- pandas 3.1.2 / openpyxl 3.1.5（2026-12-08 に `uv add` で入ったバージョン）
+- pandas 3.1.2 / openpyxl 3.1.5（`uv add` で入ったバージョン）
 - GitHub リポジトリ名：`kakeibo-report`
 
 ## データの扱い
@@ -44,12 +44,12 @@ Step 3 までで「最低限動くもの」が完成する。
 
 ## 今の状態
 
-- **準備 完了**（2026-12-08）：`uv init`（src 構成、`uv run kakeibo-report` で起動）、pandas / openpyxl を追加、GitHub `takuei7290/kakeibo-report` に push 済み
-- 設計は `docs/design.md`。当面のゴールは **Step 0〜6（pandas と openpyxl の両方を一通り）**。「追加」は別の日
+- **準備 完了**：`uv init`（src 構成、`uv run kakeibo-report` で起動）、pandas / openpyxl を追加、GitHub `takuei7290/kakeibo-report` に push 済み
+- 設計は `docs/design.md`。ゴールは **Step 0〜6（pandas と openpyxl の両方を一通り）**。「追加」はそのあと
 - **Step 0 完了**（PR #1）：`data/sample.csv`（2026 年 10〜12 月、31 行、列は `日付,カテゴリ,金額,メモ`、12 月の娯楽がわざと多め）
 - **Step 1 完了**（PR #2）：`load.py` の `load_csv()`（`read_csv` + `parse_dates=["日付"]`）、`main()` で `head()` と `info()` を表示
-- 次にやること：**Step 2**。まず `groupby`・`pivot_table` の知識を教えてから、ヒントを出す
-- Step 3 の前に `.gitignore` へ `output/` を足す
+- **Step 2 完了**（PR #3）：`summarize.py` の `by_category()`（`groupby` → `sum`、Series）と `by_month()`（`to_period("M")` + `assign` + `pivot_table`、縦カテゴリ × 横月、`fill_value=0`、margins なし）。`main()` で 2 つを表示
+- 次にやること：**Step 3**。先に `.gitignore` へ `output/` を足す。まず `to_excel`・`ExcelWriter` の知識を教えてから、ヒントを出す
 - 書き方のチェックは `uvx ruff format src` → `uvx ruff check src`（CI はまだない）
 - Git Bash で日本語が文字化けするときは `export PYTHONUTF8=1`
 - Step が進んだら、この「今の状態」を更新する
