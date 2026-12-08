@@ -44,13 +44,10 @@ Step 3 までで「最低限動くもの」が完成する。
 
 ## 今の状態
 
-- **準備中**：この `CLAUDE.md` だけを作った段階（2026-12-08）
-- 次にやること：
-  1. VSCode を閉じて、フォルダを `practice\pandas-openpyxl` から `practice\kakeibo-report` に名前変更し、開き直す
-  2. `uv init --python 3.12` → `uv add pandas openpyxl`（`uv init` で `git init` も行われる）
-  3. GitHub で空のリポジトリ `kakeibo-report` を作る（README・.gitignore・license はオフ）
-  4. `git add .` → `git commit -m "chore: uvでプロジェクトを初期化"` → `git branch -M main` → `git remote add origin ...` → `git push -u origin main`
-  5. `docs/design.md` の下書きを Claude に頼み、Step 0 のヒントへ進む
+- **準備 完了**（2026-12-08）：`uv init`（src 構成、`uv run kakeibo-report` で起動）、pandas / openpyxl を追加、GitHub `takuei7290/kakeibo-report` に push 済み
+- 設計は `docs/design.md`。当面のゴールは **Step 0〜6（pandas と openpyxl の両方を一通り）**。「追加」は別の日
+- 次にやること：Step 0（`data/sample.csv` を作る。列名・日付の形式・カテゴリを決める）
+- Step 3 の前に `.gitignore` へ `output/` を足す
 - Step が進んだら、この「今の状態」を更新する
 
 ## 質問メモ
