@@ -46,8 +46,12 @@ Step 3 までで「最低限動くもの」が完成する。
 
 - **準備 完了**（2026-12-08）：`uv init`（src 構成、`uv run kakeibo-report` で起動）、pandas / openpyxl を追加、GitHub `takuei7290/kakeibo-report` に push 済み
 - 設計は `docs/design.md`。当面のゴールは **Step 0〜6（pandas と openpyxl の両方を一通り）**。「追加」は別の日
-- 次にやること：Step 0（`data/sample.csv` を作る。列名・日付の形式・カテゴリを決める）
+- **Step 0 完了**（PR #1）：`data/sample.csv`（2026 年 10〜12 月、31 行、列は `日付,カテゴリ,金額,メモ`、12 月の娯楽がわざと多め）
+- **Step 1 完了**（PR #2）：`load.py` の `load_csv()`（`read_csv` + `parse_dates=["日付"]`）、`main()` で `head()` と `info()` を表示
+- 次にやること：**Step 2**。まず `groupby`・`pivot_table` の知識を教えてから、ヒントを出す
 - Step 3 の前に `.gitignore` へ `output/` を足す
+- 書き方のチェックは `uvx ruff format src` → `uvx ruff check src`（CI はまだない）
+- Git Bash で日本語が文字化けするときは `export PYTHONUTF8=1`
 - Step が進んだら、この「今の状態」を更新する
 
 ## Step の進め方
