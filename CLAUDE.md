@@ -1,0 +1,60 @@
+# kakeibo-report
+
+pandas と openpyxl を学ぶためのプロジェクト。家計簿の CSV を読み込んで、月次レポートの Excel を出力するツールを作る。
+共通ルールは `practice/CLAUDE.md` に従う（ヒント → レビュー方式、返答は日本語、など）。
+
+## 作るもの
+
+```
+data/sample.csv  ──(uv run ...)──▶  output/report_YYYY-MM.xlsx
+（日付・カテゴリ・金額）             ├ 一覧  : 全明細（ヘッダーの色・¥書式）
+                                    ├ 集計  : カテゴリ別・月別の合計
+                                    └ グラフ: 円グラフ・棒グラフ、予算オーバーは赤
+```
+
+- pandas = 集計を担当、openpyxl = 見た目（書式・グラフ・条件付き書式）を担当
+- データはまず**架空のサンプル**で作る。本物のカード明細の読み込みは最後に追加する
+
+## 環境
+
+- uv で管理する（`uv add` / `uv run`）。Python 3.12
+- pandas 3.1.2 / openpyxl 3.1.5（2026-12-08 に `uv add` で入ったバージョン）
+- GitHub リポジトリ名：`kakeibo-report`
+
+## データの扱い
+
+- リポジトリに入れてよいのは架空のサンプル CSV だけ
+- 本物の明細 CSV と、出力した `.xlsx` は `.gitignore` で除外する（本物を使い始める前に設定する）
+
+## Step
+
+| Step | 内容 | 主に学ぶこと |
+|---|---|---|
+| 準備 | フォルダ名の変更、`uv init`、`uv add`、GitHub に push | uv、git |
+| 0 | サンプル CSV を作る（30 行ほど） | 列名・日付の形式・カテゴリを決める |
+| 1 | CSV を読み込んで表示する | `read_csv`、DataFrame の基本 |
+| 2 | カテゴリ別・月別に集計する | `groupby`、`pivot_table` |
+| 3 | Excel に書き出す（複数シート） | `to_excel`、`ExcelWriter` |
+| 4 | 見た目を整える | フォント・塗りつぶし・列幅・数値書式 |
+| 5 | グラフを入れる | `BarChart` / `PieChart` |
+| 6 | 予算オーバーを赤くする | 条件付き書式 |
+| 追加 | 本物のカード明細を読み込む、店名からカテゴリを自動で振る、前月と比べる、複数月をまとめる | `encoding`、`map`、`concat` |
+
+Step 3 までで「最低限動くもの」が完成する。
+
+## 今の状態
+
+- **準備中**：この `CLAUDE.md` だけを作った段階（2026-12-08）
+- 次にやること：
+  1. VSCode を閉じて、フォルダを `practice\pandas-openpyxl` から `practice\kakeibo-report` に名前変更し、開き直す
+  2. `uv init --python 3.12` → `uv add pandas openpyxl`（`uv init` で `git init` も行われる）
+  3. GitHub で空のリポジトリ `kakeibo-report` を作る（README・.gitignore・license はオフ）
+  4. `git add .` → `git commit -m "chore: uvでプロジェクトを初期化"` → `git branch -M main` → `git remote add origin ...` → `git push -u origin main`
+  5. `docs/design.md` の下書きを Claude に頼み、Step 0 のヒントへ進む
+- Step が進んだら、この「今の状態」を更新する
+
+## 質問メモ
+
+- pandas の話 → `docs/notes/pandas.md`
+- openpyxl の話 → `docs/notes/openpyxl.md`
+- uv・git の話は書かない（共通ルールのとおり）
