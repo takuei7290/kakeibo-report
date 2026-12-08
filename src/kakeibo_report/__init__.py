@@ -1,2 +1,8 @@
+# __init__.py
+from .load import load_csv
+
+
 def main() -> None:
-    print("Hello from kakeibo-report!")
+    df = load_csv("data/sample.csv")
+    print(df.head())
+    df.info()
