@@ -1,4 +1,5 @@
 from openpyxl.chart import BarChart, PieChart, Reference
+from openpyxl.formatting.rule import CellIsRule
 from openpyxl.styles import Font, PatternFill
 from openpyxl.workbook import Workbook
 
@@ -6,6 +7,8 @@ DATE_FORMAT = "yyyy/mm/dd"
 YEN_FORMAT = '"¥"#,##0'
 HEADER_FONT = Font(bold=True, color="FFFFFF")
 HEADER_FILL = PatternFill(fill_type="solid", fgColor="4472C4")
+OVER_FONT = Font(color="9C0006")
+OVER_FILL = PatternFill(bgColor="FFC7CE")
 COLUMN_WIDTHS = {
     "一覧": {"A": 12, "B": 10, "C": 12, "D": 20},
     "カテゴリ別": {"A": 10, "B": 12},
@@ -57,3 +60,19 @@ def add_charts(wb: Workbook) -> None:
     bar.x_axis.delete = False
     bar.y_axis.delete = False
     ws.add_chart(bar, "A17")
+
+
+def highlight_over_budget(wb: Workbook, budget: dict[str, int]) -> None:
+    ws = wb["月別"]
+    for row in ws.iter_rows(min_row=2):
+        name = row[0].value
+        if name not in budget:
+            continue
+        rng = f"{row[1].coordinate}:{row[-1].coordinate}"
+        rule = CellIsRule(
+            operator="greaterThan",
+            formula=[budget[name]],
+            font=OVER_FONT,
+            fill=OVER_FILL,
+        )
+        ws.conditional_formatting.add(rng, rule)
