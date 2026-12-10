@@ -5,6 +5,11 @@ DATE_FORMAT = "yyyy/mm/dd"
 YEN_FORMAT = '"¥"#,##0'
 HEADER_FONT = Font(bold=True, color="FFFFFF")
 HEADER_FILL = PatternFill(fill_type="solid", fgColor="4472C4")
+COLUMN_WIDTHS = {
+    "一覧": {"A": 12, "B": 10, "C": 12, "D": 20},
+    "カテゴリ別": {"A": 10, "B": 12},
+    "月別": {"A": 10, "B": 12, "C": 12, "D": 12},
+}
 
 
 def style_sheets(wb: Workbook) -> None:
@@ -22,3 +27,7 @@ def style_sheets(wb: Workbook) -> None:
         for cell in ws[1]:
             cell.font = HEADER_FONT
             cell.fill = HEADER_FILL
+    for name, widths in COLUMN_WIDTHS.items():
+        ws = wb[name]
+        for col, width in widths.items():
+            ws.column_dimensions[col].width = width
