@@ -6,10 +6,11 @@ pandas と openpyxl を学ぶためのプロジェクト。家計簿の CSV を�
 ## 作るもの
 
 ```
-data/sample.csv  ──(uv run ...)──▶  output/report_YYYY-MM.xlsx
-（日付・カテゴリ・金額）             ├ 一覧  : 全明細（ヘッダーの色・¥書式）
-                                    ├ 集計  : カテゴリ別・月別の合計
-                                    └ グラフ: 円グラフ・棒グラフ、予算オーバーは赤
+data/sample.csv  ──(uv run ...)──▶  output/report.xlsx
+（日付・カテゴリ・金額）             ├ 一覧      : 全明細（ヘッダーの色・¥書式）
+                                    ├ カテゴリ別: カテゴリごとの合計
+                                    ├ 月別      : カテゴリ × 月の合計、予算オーバーは赤
+                                    └ グラフ    : 円グラフ・棒グラフ
 ```
 
 - pandas = 集計を担当、openpyxl = 見た目（書式・グラフ・条件付き書式）を担当
@@ -49,7 +50,9 @@ Step 3 までで「最低限動くもの」が完成する。
 - **Step 0 完了**（PR #1）：`data/sample.csv`（2026 年 10〜12 月、31 行、列は `日付,カテゴリ,金額,メモ`、12 月の娯楽がわざと多め）
 - **Step 1 完了**（PR #2）：`load.py` の `load_csv()`（`read_csv` + `parse_dates=["日付"]`）、`main()` で `head()` と `info()` を表示
 - **Step 2 完了**（PR #3）：`summarize.py` の `by_category()`（`groupby` → `sum`、Series）と `by_month()`（`to_period("M")` + `assign` + `pivot_table`、縦カテゴリ × 横月、`fill_value=0`、margins なし）。`main()` で 2 つを表示
-- 次にやること：**Step 3**。先に `.gitignore` へ `output/` を足す。まず `to_excel`・`ExcelWriter` の知識を教えてから、ヒントを出す
+- **Step 3 完了**（PR #4）：`export.py` の `write_report(path, detail, by_cat, by_mon)`（`mkdir(exist_ok=True)` → `ExcelWriter` で「一覧」`index=False`・「カテゴリ別」・「月別」の 3 シート）。`main()` は集計を変数に入れて `output/report.xlsx` に書く。`.gitignore` に `output/` 追加済み
+- 次にやること：**Step 4**（`decorate.py` の `style_sheets(wb)`）。日付の時刻 `00:00:00` を消す、¥書式、ヘッダーの色、列幅。まず openpyxl の知識（`load_workbook`・`Font`・`PatternFill`・`number_format`・`column_dimensions`）を教えてから、ヒントを出す
+- ヒントは**1 つずつ**出す（1 つ書けたら次へ）。最初に「この Step で何をしようとしているか」を図で説明する
 - 書き方のチェックは `uvx ruff format src` → `uvx ruff check src`（CI はまだない）
 - Git Bash で日本語が文字化けするときは `export PYTHONUTF8=1`
 - Step が進んだら、この「今の状態」を更新する

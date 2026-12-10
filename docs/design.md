@@ -9,9 +9,10 @@ pandas = 集計、openpyxl = 見た目、と役目を分ける。
 
 ```
 data/sample.csv  ──(uv run kakeibo-report)──▶  output/report.xlsx
-（日付・カテゴリ・金額）                         ├ 一覧  : 全明細（ヘッダーの色・¥書式・列幅）
-                                                ├ 集計  : カテゴリ別・月別の合計、予算オーバーは赤
-                                                └ グラフ: 円グラフ（カテゴリ別）・棒グラフ（月別）
+（日付・カテゴリ・金額）                         ├ 一覧      : 全明細（ヘッダーの色・¥書式・列幅）
+                                                ├ カテゴリ別: カテゴリごとの合計
+                                                ├ 月別      : 縦カテゴリ × 横月の合計、予算オーバーは赤
+                                                └ グラフ    : 円グラフ（カテゴリ別）・棒グラフ（月別）
 ```
 
 | 前半（pandas が主役） | 後半（openpyxl が主役） |
@@ -51,7 +52,7 @@ kakeibo-report/
 | `load.py` | `load_csv(path)` | CSV のパス | 明細の DataFrame | `pd.read_csv`、`parse_dates` | 1 |
 | `summarize.py` | `by_category(df)` | 明細 | カテゴリ別の合計（Series、index がカテゴリ） | `groupby` → `sum` | 2 |
 | `summarize.py` | `by_month(df)` | 明細 | 縦カテゴリ × 横月の表（DataFrame） | `dt.to_period`、`assign`、`pivot_table` | 2 |
-| `export.py` | `write_report(path, detail, summaries)` | 出力先と DataFrame | なし（ファイルを作る） | `pd.ExcelWriter`、`to_excel(sheet_name=...)` | 3 |
+| `export.py` | `write_report(path, detail, by_cat, by_mon)` | 出力先・明細・カテゴリ別・月別 | なし（フォルダとファイルを作る） | `Path.mkdir`、`pd.ExcelWriter`、`to_excel(sheet_name=..., index=...)` | 3 |
 | `decorate.py` | `style_sheets(wb)` | Workbook | なし（中身を書き換える） | `Font`、`PatternFill`、`column_dimensions`、`number_format` | 4 |
 | `decorate.py` | `add_charts(wb)` | Workbook | なし | `PieChart`、`BarChart`、`Reference` | 5 |
 | `decorate.py` | `highlight_over_budget(wb, budget)` | Workbook と予算 | なし | `CellIsRule`、`conditional_formatting` | 6 |
@@ -63,11 +64,13 @@ kakeibo-report/
 main()
  │  ── pandas の担当 ──
  ├─ load_csv("data/sample.csv")      → df（明細）
- ├─ by_category(df)                  → カテゴリ別の合計
- ├─ by_month(df)                     → 月 × カテゴリの表
- ├─ write_report("output/report.xlsx", df, 集計たち)
- │     ├ シート「一覧」
- │     └ シート「集計」
+ ├─ by_category(df)                  → cat（カテゴリ別の合計）
+ ├─ by_month(df)                     → mon（月 × カテゴリの表）
+ ├─ write_report("output/report.xlsx", df, cat, mon)
+ │     ├ output/ がなければ作る
+ │     ├ シート「一覧」      （index=False）
+ │     ├ シート「カテゴリ別」（index = カテゴリ名を A 列に）
+ │     └ シート「月別」      （index = カテゴリ名を A 列に）
  │
  │  ── openpyxl の担当 ──
  ├─ load_workbook("output/report.xlsx") → wb
@@ -87,7 +90,7 @@ main()
 | 0 | `data/sample.csv` を作る | VSCode で開いて、列がそろっている |
 | 1 | `load_csv` を書いて `print(df)` / `df.info()` | 日付の列の型が `datetime` になっている |
 | 2 | `by_category` と `by_month` を書いて `print` | 合計を手で 1〜2 個計算して一致する |
-| 3 | `.gitignore` に `output/` を足す → `write_report` を書く | Excel を開くとシートが 2 枚あり、数字が合っている |
+| 3 | `.gitignore` に `output/` を足す → `write_report` を書く | Excel を開くとシートが 3 枚あり、数字が合っている |
 | 4 | `style_sheets`：ヘッダーの色・太字、`¥#,##0`、列幅 | Excel でヘッダーに色、金額に ¥ とカンマ |
 | 5 | `add_charts`：円グラフ・棒グラフ | Excel にグラフが 2 つ出て、数字と形が合う |
 | 6 | `highlight_over_budget`：予算オーバーを赤 | 予算をわざと低くすると赤くなり、上げると消える |
@@ -115,14 +118,25 @@ Step ごとにブランチ → PR → マージする（まとめてもよいが
 | 合計の行・列（`margins`） | 付けない | Step 5・6 で「合計」行がグラフや予算チェックに混ざらないように |
 | `by_category` の並び順 | カテゴリ名の順のまま | Step 5 の円グラフで必要なら `sort_values` を足す |
 
-### Step 3 で決める
+### Step 3 で決めたこと（済）
 
-- 出力ファイル名を `report.xlsx` に固定するか、`report_YYYY-MM.xlsx` にするか
-- 「集計」シートにカテゴリ別と月別を並べるか、シートを分けるか（並べる場合は `startrow` / `startcol` で位置をずらす）
+| 決めたこと | 結果 | 理由 |
+|---|---|---|
+| 出力ファイル名 | `output/report.xlsx` に固定 | サンプルは 3 か月分で、どの月の名前にするか決まらない。月ごとに分けるのは「追加」の Step で |
+| 集計のシート | 「カテゴリ別」「月別」に分ける（`startcol` で並べない） | どちらの表も A1 から始まるので、Step 5・6 でセルの位置を考えやすい |
+| `write_report` の引数 | `(path, detail, by_cat, by_mon)` と 1 つずつ受け取る | 集計が 2 つだけなので、まとめるより分かりやすい |
+| 明細の `index` | `index=False` | 0, 1, 2… の連番は要らない |
+| 出力先のフォルダ | `write_report` の中で `Path(path).parent.mkdir(exist_ok=True)` | 書く係が書く場所まで責任を持つ。2 回目の実行でもエラーにしない |
+| 集計結果 | `main()` で一度変数に入れて、`print` と `write_report` の両方に渡す | 同じ計算を 2 回しない |
+
+Step 3 の時点で残っている見た目の問題（Step 4 で直す）：
+
+- 日付が `2026-10-01 00:00:00` と時刻つきで出る（`ExcelWriter(datetime_format=...)` は openpyxl では効かなかった）
+- 金額に ¥・カンマがない、列幅がせまい
 
 ### Step 4〜6 で決める
 
-- Step 4：ヘッダーの色、列幅を固定値にするか中身の長さから計算するか
+- Step 4：ヘッダーの色、列幅を固定値にするか中身の長さから計算するか、日付の書式（`yyyy-mm-dd` など）
 - Step 5：グラフを「グラフ」シートにまとめるか、「集計」シートの横に置くか
 - Step 6：予算をどこに持つか（コードの中の辞書か、`data/budget.csv` か）、「月 × カテゴリ」のどのセルに色を付けるか
 
