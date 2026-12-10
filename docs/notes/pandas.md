@@ -14,6 +14,7 @@ pandas 3.1.2 で動かして確かめた内容。
 - [日付から「月」を作る](#日付から月を作る)
 - [pivot_table：縦 × 横のクロス集計](#pivot_table縦--横のクロス集計)
 - [集計結果の並べかえ・index を列に戻す](#集計結果の並べかえindex-を列に戻す)
+- [to_excel と ExcelWriter：Excel に書き出す](#to_excel-と-excelwriterexcel-に書き出す)
 
 ## DataFrame と Series
 
@@ -250,4 +251,34 @@ s.reset_index()
 #   カテゴリ     金額
 # 0   交通   5400
 # 1  光熱費  35000
+```
+
+## to_excel と ExcelWriter：Excel に書き出す
+
+**結論**：シートが 1 枚なら `df.to_excel("a.xlsx")`。2 枚以上なら `with pd.ExcelWriter(パス) as w:` の中で `to_excel(w, sheet_name=...)` を何回も呼ぶ。
+
+**理由**：`to_excel("a.xlsx")` は呼ぶたびにファイルを**作り直す**。2 回呼ぶと、1 回目のシートは消えて 2 回目のシートだけが残る。`ExcelWriter` は「ファイルを開いたままにしておく箱」で、`with` を抜けるときにまとめて保存する。
+
+```python
+with pd.ExcelWriter("output/report.xlsx") as w:   # engine は自動で openpyxl
+    df.to_excel(w, sheet_name="一覧", index=False)
+    by_category(df).to_excel(w, sheet_name="集計")
+```
+
+| 引数 | 何をするか | 省略すると |
+|---|---|---|
+| `sheet_name` | シート名 | `Sheet1` |
+| `index` | index（左端の見出し）を書くか | `True`（書く） |
+| `startrow` / `startcol` | 書き始める位置（0 始まり。`startcol=3` は D 列） | `0`（A1 から） |
+
+- 明細の DataFrame の index は 0, 1, 2… の連番なので `index=False` にする。集計結果は index がカテゴリ名なので `index=True`（省略）のまま
+- 同じ `sheet_name` に `startcol` をずらして 2 回書くと、1 枚のシートに表を並べられる
+- Series も `to_excel` できる。見出しは「index の名前」と「Series の名前」（`カテゴリ` / `金額`）
+- `to_period("M")` の月の見出しは、Excel では文字列 `2026-10` になる
+- 日付の列は `2026-10-01 00:00:00` の形で書かれる。`ExcelWriter(..., datetime_format="YYYY-MM-DD")` は openpyxl では効かなかった。見た目は openpyxl の `number_format` で直す
+- 出力先のフォルダがないと `OSError: Cannot save file into a non-existent directory`。先に作っておく
+
+```python
+from pathlib import Path
+Path("output").mkdir(exist_ok=True)   # すでにあってもエラーにしない
 ```
