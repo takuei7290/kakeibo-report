@@ -51,7 +51,8 @@ Step 3 までで「最低限動くもの」が完成する。
 - **Step 1 完了**（PR #2）：`load.py` の `load_csv()`（`read_csv` + `parse_dates=["日付"]`）、`main()` で `head()` と `info()` を表示
 - **Step 2 完了**（PR #3）：`summarize.py` の `by_category()`（`groupby` → `sum`、Series）と `by_month()`（`to_period("M")` + `assign` + `pivot_table`、縦カテゴリ × 横月、`fill_value=0`、margins なし）。`main()` で 2 つを表示
 - **Step 3 完了**（PR #4）：`export.py` の `write_report(path, detail, by_cat, by_mon)`（`mkdir(exist_ok=True)` → `ExcelWriter` で「一覧」`index=False`・「カテゴリ別」・「月別」の 3 シート）。`main()` は集計を変数に入れて `output/report.xlsx` に書く。`.gitignore` に `output/` 追加済み
-- 次にやること：**Step 4**（`decorate.py` の `style_sheets(wb)`）。日付の時刻 `00:00:00` を消す、¥書式、ヘッダーの色、列幅。まず openpyxl の知識（`load_workbook`・`Font`・`PatternFill`・`number_format`・`column_dimensions`）を教えてから、ヒントを出す
+- **Step 4 完了**（PR #5）：`decorate.py` の `style_sheets(wb)`（一覧の日付 `yyyy/mm/dd`、金額 `"¥"#,##0`（集計 2 シートは `iter_rows(min_row=2, min_col=2)`）、全シートの見出しを青地・白の太字、`COLUMN_WIDTHS` で列幅を固定値）。`main()` は `path` 変数にまとめ、`write_report` → `load_workbook` → `style_sheets` → `wb.save`。質問メモ `docs/notes/openpyxl.md` を作成済み
+- 次にやること：**Step 5**（`decorate.py` の `add_charts(wb)`）。「グラフ」シートに円グラフ（カテゴリ別）・棒グラフ（月別）。`style_sheets` と `wb.save` のあいだで呼ぶ。まず openpyxl の知識（`create_sheet`・`Reference`・`PieChart`・`BarChart`・`add_data`・`set_categories`・`add_chart`）を実際に動かして教えてから、ヒントを出す
 - ヒントは**1 つずつ**出す（1 つ書けたら次へ）。最初に「この Step で何をしようとしているか」を図で説明する
 - 書き方のチェックは `uvx ruff format src` → `uvx ruff check src`（CI はまだない）
 - Git Bash で日本語が文字化けするときは `export PYTHONUTF8=1`

@@ -53,7 +53,7 @@ kakeibo-report/
 | `summarize.py` | `by_category(df)` | 明細 | カテゴリ別の合計（Series、index がカテゴリ） | `groupby` → `sum` | 2 |
 | `summarize.py` | `by_month(df)` | 明細 | 縦カテゴリ × 横月の表（DataFrame） | `dt.to_period`、`assign`、`pivot_table` | 2 |
 | `export.py` | `write_report(path, detail, by_cat, by_mon)` | 出力先・明細・カテゴリ別・月別 | なし（フォルダとファイルを作る） | `Path.mkdir`、`pd.ExcelWriter`、`to_excel(sheet_name=..., index=...)` | 3 |
-| `decorate.py` | `style_sheets(wb)` | Workbook | なし（中身を書き換える） | `Font`、`PatternFill`、`column_dimensions`、`number_format` | 4 |
+| `decorate.py` | `style_sheets(wb)` | Workbook | なし（中身を書き換える） | `number_format`、`iter_rows`、`Font`、`PatternFill`、`wb.worksheets`、`column_dimensions` | 4 |
 | `decorate.py` | `add_charts(wb)` | Workbook | なし | `PieChart`、`BarChart`、`Reference` | 5 |
 | `decorate.py` | `highlight_over_budget(wb, budget)` | Workbook と予算 | なし | `CellIsRule`、`conditional_formatting` | 6 |
 | `__init__.py` | `main()` | なし | なし | 上の関数を順に呼ぶ | 1〜6 |
@@ -66,19 +66,27 @@ main()
  ├─ load_csv("data/sample.csv")      → df（明細）
  ├─ by_category(df)                  → cat（カテゴリ別の合計）
  ├─ by_month(df)                     → mon（月 × カテゴリの表）
- ├─ write_report("output/report.xlsx", df, cat, mon)
+ ├─ path = "output/report.xlsx"      （書く・開く・保存の 3 か所で使う）
+ ├─ write_report(path, df, cat, mon)
  │     ├ output/ がなければ作る
  │     ├ シート「一覧」      （index=False）
  │     ├ シート「カテゴリ別」（index = カテゴリ名を A 列に）
  │     └ シート「月別」      （index = カテゴリ名を A 列に）
  │
  │  ── openpyxl の担当 ──
- ├─ load_workbook("output/report.xlsx") → wb
- ├─ style_sheets(wb)                 ヘッダーの色・¥書式・列幅
- ├─ add_charts(wb)                   シート「グラフ」を足して円・棒グラフ
- ├─ highlight_over_budget(wb, 予算)   予算より多いセルを赤
- └─ wb.save("output/report.xlsx")
+ ├─ load_workbook(path)              → wb
+ ├─ style_sheets(wb)
+ │     ├ 一覧の A 列（2 行目から）    日付を yyyy/mm/dd（時刻を消す）
+ │     ├ 一覧の C 列（2 行目から）    金額を "¥"#,##0
+ │     ├ カテゴリ別・月別             iter_rows(min_row=2, min_col=2) を "¥"#,##0
+ │     ├ 全シートの 1 行目            青地・白の太字
+ │     └ 全シート                    COLUMN_WIDTHS の列幅
+ ├─ add_charts(wb)                   シート「グラフ」を足して円・棒グラフ（Step 5）
+ ├─ highlight_over_budget(wb, 予算)   予算より多いセルを赤（Step 6）
+ └─ wb.save(path)
 ```
+
+今の `main()` は `style_sheets` のすぐ後に `wb.save(path)` している。Step 5・6 の関数は、その 2 行の**あいだ**に足す。
 
 たとえると、pandas = **料理人**（材料を仕入れて料理する）、openpyxl = **盛り付け係**（お皿・飾り・ラベルを付ける）。
 料理人が一度お皿に載せて（`to_excel`）、そのお皿を盛り付け係が受け取って（`load_workbook`）飾る、という受け渡しにする。
@@ -129,17 +137,28 @@ Step ごとにブランチ → PR → マージする（まとめてもよいが
 | 出力先のフォルダ | `write_report` の中で `Path(path).parent.mkdir(exist_ok=True)` | 書く係が書く場所まで責任を持つ。2 回目の実行でもエラーにしない |
 | 集計結果 | `main()` で一度変数に入れて、`print` と `write_report` の両方に渡す | 同じ計算を 2 回しない |
 
-Step 3 の時点で残っている見た目の問題（Step 4 で直す）：
+Step 3 の時点で残っていた見た目の問題（日付の時刻、¥・カンマがない、列幅がせまい）は Step 4 で直した。
+（`ExcelWriter(datetime_format=...)` は openpyxl では効かなかったので、openpyxl 側の `number_format` で直している）
 
-- 日付が `2026-10-01 00:00:00` と時刻つきで出る（`ExcelWriter(datetime_format=...)` は openpyxl では効かなかった）
-- 金額に ¥・カンマがない、列幅がせまい
+### Step 4 で決めたこと（済）
 
-### Step 4〜6 で決める
+| 決めたこと | 結果 | 理由 |
+|---|---|---|
+| 飾る場所 | `write_report` の後で `load_workbook` → `style_sheets(wb)` → `wb.save` | 値を書く係（export）と飾る係（decorate）を分ける |
+| `style_sheets` の返り値 | なし。保存は `main()` がする | Step 5・6 の関数も同じ wb に足してから、最後に 1 回だけ保存する |
+| 日付の書式 | `yyyy/mm/dd` | 値は datetime のまま、見え方だけ変える |
+| 金額の書式 | `"¥"#,##0`（定数 `YEN_FORMAT`） | ¥ とカンマ。¥ は `" "` でかこむ |
+| 集計シートの金額 | 「カテゴリ別」「月別」をシート名で回し、`iter_rows(min_row=2, min_col=2)` | どちらも「2 行目から下 × B 列から右」が全部金額。列の数がちがっても同じ書き方ですむ |
+| 見出しの見た目 | `4472C4`（青）の塗り、白の太字。定数 `HEADER_FONT` / `HEADER_FILL` | 全シート共通なので `wb.worksheets` で回す。色を変えるときは定数だけ直す |
+| 列幅 | 固定値。定数 `COLUMN_WIDTHS`（シート名 → {列 → 幅}） | 架空データで中身の長さが分かっている。中身から計算するのは「追加」の Step で |
+| ファイル分け | `decorate.py` 1 つのまま | まだ短い。長くなったら分ける |
 
-- Step 4：ヘッダーの色、列幅を固定値にするか中身の長さから計算するか、日付の書式（`yyyy-mm-dd` など）
+### Step 5〜6 で決める
+
 - Step 5：グラフを「グラフ」シートにまとめるか、「集計」シートの横に置くか
 - Step 6：予算をどこに持つか（コードの中の辞書か、`data/budget.csv` か）、「月 × カテゴリ」のどのセルに色を付けるか
 
 ### 「追加」の Step で決める
 
 - 追加：本物のカード明細の文字コード・列名の違いをどう吸収するか、店名からカテゴリを振る方法、前月との比較
+- 追加：列幅を中身の長さから計算するか（本物のメモは長さがばらばらなので）
