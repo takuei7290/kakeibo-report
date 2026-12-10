@@ -54,7 +54,7 @@ kakeibo-report/
 | `summarize.py` | `by_month(df)` | 明細 | 縦カテゴリ × 横月の表（DataFrame） | `dt.to_period`、`assign`、`pivot_table` | 2 |
 | `export.py` | `write_report(path, detail, by_cat, by_mon)` | 出力先・明細・カテゴリ別・月別 | なし（フォルダとファイルを作る） | `Path.mkdir`、`pd.ExcelWriter`、`to_excel(sheet_name=..., index=...)` | 3 |
 | `decorate.py` | `style_sheets(wb)` | Workbook | なし（中身を書き換える） | `number_format`、`iter_rows`、`Font`、`PatternFill`、`wb.worksheets`、`column_dimensions` | 4 |
-| `decorate.py` | `add_charts(wb)` | Workbook | なし | `PieChart`、`BarChart`、`Reference` | 5 |
+| `decorate.py` | `add_charts(wb)` | Workbook | なし（「グラフ」シートを足す） | `create_sheet`、`Reference`、`PieChart`、`BarChart`、`add_data`、`set_categories`、`add_chart` | 5 |
 | `decorate.py` | `highlight_over_budget(wb, budget)` | Workbook と予算 | なし | `CellIsRule`、`conditional_formatting` | 6 |
 | `__init__.py` | `main()` | なし | なし | 上の関数を順に呼ぶ | 1〜6 |
 
@@ -81,12 +81,15 @@ main()
  │     ├ カテゴリ別・月別             iter_rows(min_row=2, min_col=2) を "¥"#,##0
  │     ├ 全シートの 1 行目            青地・白の太字
  │     └ 全シート                    COLUMN_WIDTHS の列幅
- ├─ add_charts(wb)                   シート「グラフ」を足して円・棒グラフ（Step 5）
+ ├─ add_charts(wb)
+ │     ├ シート「グラフ」を足す       create_sheet（いちばん後ろ）
+ │     ├ A1  円グラフ「カテゴリ別」   データ B1:B7（見出しから）、ラベル A2:A7
+ │     └ A17 棒グラフ「月別」         データ B1:D7（max_column まで）、ラベル A2:A7、軸の delete=False
  ├─ highlight_over_budget(wb, 予算)   予算より多いセルを赤（Step 6）
  └─ wb.save(path)
 ```
 
-今の `main()` は `style_sheets` のすぐ後に `wb.save(path)` している。Step 5・6 の関数は、その 2 行の**あいだ**に足す。
+今の `main()` は `style_sheets` → `add_charts` → `wb.save(path)` の順。Step 6 の関数は `add_charts` と `wb.save` の**あいだ**に足す。
 
 たとえると、pandas = **料理人**（材料を仕入れて料理する）、openpyxl = **盛り付け係**（お皿・飾り・ラベルを付ける）。
 料理人が一度お皿に載せて（`to_excel`）、そのお皿を盛り付け係が受け取って（`load_workbook`）飾る、という受け渡しにする。
@@ -153,9 +156,21 @@ Step 3 の時点で残っていた見た目の問題（日付の時刻、¥・�
 | 列幅 | 固定値。定数 `COLUMN_WIDTHS`（シート名 → {列 → 幅}） | 架空データで中身の長さが分かっている。中身から計算するのは「追加」の Step で |
 | ファイル分け | `decorate.py` 1 つのまま | まだ短い。長くなったら分ける |
 
-### Step 5〜6 で決める
+### Step 5 で決めたこと（済）
 
-- Step 5：グラフを「グラフ」シートにまとめるか、「集計」シートの横に置くか
+| 決めたこと | 結果 | 理由 |
+|---|---|---|
+| グラフの置き場所 | 新しい「グラフ」シートにまとめる | 集計の表の上に重ならない。グラフだけを見たいときに 1 枚ですむ |
+| 並べ方 | 円グラフを A1、棒グラフを A17（縦に並べる） | グラフはもともと幅 15cm・高さ 7.5cm で、15 行ほどにかかる |
+| 渡す範囲 | データは見出しの行から（`titles_from_data=True`）、ラベルは 2 行目から | 1 行目を系列の名前にする。2 行目から渡すと交通が消える |
+| 範囲の終わり | `max_row=src.max_row`、棒グラフは `max_col=src.max_column` | カテゴリや月が増えても書き直さずにすむ |
+| 変数 | `src`・`data`・`cats` は円と棒で使い回す。グラフは `pie` / `bar` | `style_sheets` の `ws` と同じ書き方 |
+| 棒グラフの軸 | `x_axis.delete = False`、`y_axis.delete = False` | 何も書かないと Excel for the web で軸が出なかった |
+| タイトル | 「カテゴリ別」「月別」（元のシート名と同じ） | どの表から作ったグラフか分かる |
+| 円グラフの並び順・データラベル | 付けない（カテゴリ名の順のまま、凡例で読む） | Step 5 のゴールは「グラフが出る」まで |
+
+### Step 6 で決める
+
 - Step 6：予算をどこに持つか（コードの中の辞書か、`data/budget.csv` か）、「月 × カテゴリ」のどのセルに色を付けるか
 
 ### 「追加」の Step で決める

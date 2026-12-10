@@ -52,7 +52,8 @@ Step 3 までで「最低限動くもの」が完成する。
 - **Step 2 完了**（PR #3）：`summarize.py` の `by_category()`（`groupby` → `sum`、Series）と `by_month()`（`to_period("M")` + `assign` + `pivot_table`、縦カテゴリ × 横月、`fill_value=0`、margins なし）。`main()` で 2 つを表示
 - **Step 3 完了**（PR #4）：`export.py` の `write_report(path, detail, by_cat, by_mon)`（`mkdir(exist_ok=True)` → `ExcelWriter` で「一覧」`index=False`・「カテゴリ別」・「月別」の 3 シート）。`main()` は集計を変数に入れて `output/report.xlsx` に書く。`.gitignore` に `output/` 追加済み
 - **Step 4 完了**（PR #5）：`decorate.py` の `style_sheets(wb)`（一覧の日付 `yyyy/mm/dd`、金額 `"¥"#,##0`（集計 2 シートは `iter_rows(min_row=2, min_col=2)`）、全シートの見出しを青地・白の太字、`COLUMN_WIDTHS` で列幅を固定値）。`main()` は `path` 変数にまとめ、`write_report` → `load_workbook` → `style_sheets` → `wb.save`。質問メモ `docs/notes/openpyxl.md` を作成済み
-- 次にやること：**Step 5**（`decorate.py` の `add_charts(wb)`）。「グラフ」シートに円グラフ（カテゴリ別）・棒グラフ（月別）。`style_sheets` と `wb.save` のあいだで呼ぶ。まず openpyxl の知識（`create_sheet`・`Reference`・`PieChart`・`BarChart`・`add_data`・`set_categories`・`add_chart`）を実際に動かして教えてから、ヒントを出す
+- **Step 5 完了**（PR #6）：`decorate.py` の `add_charts(wb)`（`create_sheet("グラフ")`、A1 に円グラフ「カテゴリ別」、A17 に棒グラフ「月別」。データは見出しから `titles_from_data=True`、ラベルは 2 行目から、`max_row` / `max_column` で範囲の終わり。棒グラフは `x_axis.delete = False` / `y_axis.delete = False` を付けないと軸が出なかった）。`main()` は `style_sheets` → `add_charts` → `wb.save`
+- 次にやること：**Step 6**（`decorate.py` の `highlight_over_budget(wb, budget)`）。「月別」シートで予算より多いセルを赤くする。`add_charts` と `wb.save` のあいだで呼ぶ。まず予算の持ち方（コードの辞書か `data/budget.csv` か）を決め、openpyxl の条件付き書式（`CellIsRule`・`conditional_formatting.add`）を実際に動かして教えてから、ヒントを出す
 - ヒントは**1 つずつ**出す（1 つ書けたら次へ）。最初に「この Step で何をしようとしているか」を図で説明する
 - 書き方のチェックは `uvx ruff format src` → `uvx ruff check src`（CI はまだない）
 - Git Bash で日本語が文字化けするときは `export PYTHONUTF8=1`
