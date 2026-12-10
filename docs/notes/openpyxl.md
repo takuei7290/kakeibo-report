@@ -15,6 +15,7 @@ openpyxl 3.1.5 で動かして確かめた内容。
 - [Reference：グラフに渡すセルの範囲](#referenceグラフに渡すセルの範囲)
 - [PieChart・BarChart：グラフを作る](#piechartbarchartグラフを作る)
 - [add_chart：グラフをシートに貼る](#add_chartグラフをシートに貼る)
+- [棒グラフの軸が出ない：delete = False](#棒グラフの軸が出ないdelete--false)
 
 ## Workbook・Worksheet・Cell
 
@@ -221,4 +222,22 @@ bar = BarChart()                  # 月別は min_col=2, max_col=src.max_column 
 ```python
 ws.add_chart(pie, "A1")
 ws.add_chart(bar, "J1")    # 右に並べる（または "A17" で下に並べる）
+```
+
+## 棒グラフの軸が出ない：delete = False
+
+**結論**：棒グラフは `bar.x_axis.delete = False` と `bar.y_axis.delete = False` を書かないと、Excel for the web で軸（カテゴリ名・金額の目盛り）が出なかった。
+
+**理由**：何も設定しないと `delete` は `None` で、ファイルに「軸を消すかどうか」が書かれない。空欄だと消すものとして扱われる。`False` にすると `<delete val="0"/>`（消さない）と書かれる。円グラフにはもともと軸がないので、この設定はいらない（項目名は凡例に出る）。
+
+| 軸 | 意味 |
+|---|---|
+| `x_axis` | 横軸（棒グラフではカテゴリ） |
+| `y_axis` | 縦軸（棒グラフでは金額） |
+
+```python
+bar.set_categories(cats)
+bar.x_axis.delete = False
+bar.y_axis.delete = False
+ws.add_chart(bar, "A17")
 ```
