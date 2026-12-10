@@ -1,3 +1,4 @@
+from openpyxl.chart import BarChart, PieChart, Reference
 from openpyxl.styles import Font, PatternFill
 from openpyxl.workbook import Workbook
 
@@ -31,3 +32,28 @@ def style_sheets(wb: Workbook) -> None:
         ws = wb[name]
         for col, width in widths.items():
             ws.column_dimensions[col].width = width
+
+
+def add_charts(wb: Workbook) -> None:
+    ws = wb.create_sheet("グラフ")
+    src = wb["カテゴリ別"]
+    data = Reference(src, min_col=2, min_row=1, max_row=src.max_row)
+    cats = Reference(src, min_col=1, min_row=2, max_row=src.max_row)
+    pie = PieChart()
+    pie.title = "カテゴリ別"
+    pie.add_data(data, titles_from_data=True)
+    pie.set_categories(cats)
+    ws.add_chart(pie, "A1")
+
+    src = wb["月別"]
+    data = Reference(
+        src, min_col=2, max_col=src.max_column, min_row=1, max_row=src.max_row
+    )
+    cats = Reference(src, min_col=1, min_row=2, max_row=src.max_row)
+    bar = BarChart()
+    bar.title = "月別"
+    bar.add_data(data, titles_from_data=True)
+    bar.set_categories(cats)
+    bar.x_axis.delete = False
+    bar.y_axis.delete = False
+    ws.add_chart(bar, "A17")
