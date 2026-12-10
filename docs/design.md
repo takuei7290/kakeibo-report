@@ -5,7 +5,7 @@ pandas = 集計、openpyxl = 見た目、と役目を分ける。
 
 ## ゴール
 
-**Step 0〜6 をやりきって、pandas と openpyxl の両方を一通り触る。**
+**Step 0〜6 をやりきって、pandas と openpyxl の両方を一通り触る。** → Step 6 まで完了（PR #1〜#7）
 
 ```
 data/sample.csv  ──(uv run kakeibo-report)──▶  output/report.xlsx
@@ -85,11 +85,13 @@ main()
  │     ├ シート「グラフ」を足す       create_sheet（いちばん後ろ）
  │     ├ A1  円グラフ「カテゴリ別」   データ B1:B7（見出しから）、ラベル A2:A7
  │     └ A17 棒グラフ「月別」         データ B1:D7（max_column まで）、ラベル A2:A7、軸の delete=False
- ├─ highlight_over_budget(wb, 予算)   予算より多いセルを赤（Step 6）
+ ├─ highlight_over_budget(wb, BUDGET)
+ │     └ 月別の 2 行目から 1 行ずつ    A 列のカテゴリ名で予算を引き、B〜最後の列に
+ │                                    CellIsRule（greaterThan 予算）を貼る。予算にないカテゴリは飛ばす
  └─ wb.save(path)
 ```
 
-今の `main()` は `style_sheets` → `add_charts` → `wb.save(path)` の順。Step 6 の関数は `add_charts` と `wb.save` の**あいだ**に足す。
+`main()` は `style_sheets` → `add_charts` → `highlight_over_budget` → `wb.save(path)` の順。保存は最後に 1 回だけ。
 
 たとえると、pandas = **料理人**（材料を仕入れて料理する）、openpyxl = **盛り付け係**（お皿・飾り・ラベルを付ける）。
 料理人が一度お皿に載せて（`to_excel`）、そのお皿を盛り付け係が受け取って（`load_workbook`）飾る、という受け渡しにする。
@@ -169,9 +171,18 @@ Step 3 の時点で残っていた見た目の問題（日付の時刻、¥・�
 | タイトル | 「カテゴリ別」「月別」（元のシート名と同じ） | どの表から作ったグラフか分かる |
 | 円グラフの並び順・データラベル | 付けない（カテゴリ名の順のまま、凡例で読む） | Step 5 のゴールは「グラフが出る」まで |
 
-### Step 6 で決める
+### Step 6 で決めたこと（済）
 
-- Step 6：予算をどこに持つか（コードの中の辞書か、`data/budget.csv` か）、「月 × カテゴリ」のどのセルに色を付けるか
+| 決めたこと | 結果 | 理由 |
+|---|---|---|
+| 予算の持ち方 | `__init__.py` の定数 `BUDGET`（カテゴリ名 → 円の辞書）。`main()` から引数で渡す | すぐ書けて、条件付き書式に集中できる。予算は家計のデータなので、見た目の決まりを置く `decorate.py` には置かない。`data/budget.csv` にするのは「追加」の Step で |
+| 予算額 | 交通 3,000・光熱費 12,000・娯楽 5,000・日用品 2,000・通信 4,000・食費 12,000 | 12 月の光熱費・娯楽・日用品・食費の 4 マスが超える。通信（3,980 円）は境目の確認用 |
+| 色の付け方 | 条件付き書式（`CellIsRule`）。Python では判定しない | Excel で数字を直すと、色も自動で変わる |
+| ルールの単位 | 1 行に 1 ルール（範囲は `row[1].coordinate` 〜 `row[-1].coordinate`） | 1 つのルールが持てる基準は 1 つだけで、予算はカテゴリごとに違う。`row[-1]` なので月が増えても動く |
+| 比べ方 | `greaterThan`（より大きい） | 予算ちょうどは予算内として扱う |
+| 予算にないカテゴリ | `continue` で飛ばす | 予算がなければ、オーバーかどうかを判定できない |
+| 色 | 定数 `OVER_FONT`（`9C0006` の文字）・`OVER_FILL`（`bgColor` の `FFC7CE`） | Excel 自身の「濃い赤の文字、明るい赤の背景」と同じ形。`HEADER_*` と並べて見た目の決まりを 1 か所に |
+| ファイル分け | `decorate.py` 1 つのまま | 3 つの関数を合わせても 80 行ほど |
 
 ### 「追加」の Step で決める
 
