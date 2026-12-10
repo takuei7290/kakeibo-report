@@ -11,6 +11,10 @@ openpyxl 3.1.5 で動かして確かめた内容。
 - [number_format：表示の形を変える](#number_format表示の形を変える)
 - [Font と PatternFill：文字と塗りつぶし](#font-と-patternfill文字と塗りつぶし)
 - [column_dimensions：列幅](#column_dimensions列幅)
+- [create_sheet：シートを足す](#create_sheetシートを足す)
+- [Reference：グラフに渡すセルの範囲](#referenceグラフに渡すセルの範囲)
+- [PieChart・BarChart：グラフを作る](#piechartbarchartグラフを作る)
+- [add_chart：グラフをシートに貼る](#add_chartグラフをシートに貼る)
 
 ## Workbook・Worksheet・Cell
 
@@ -81,10 +85,10 @@ for cell in ws["C"][1:]:    # C2 から下
 
 **理由**：何行・何列あるかを書かなくても、`max_row` / `max_col` を省くとデータの最後まで自動で回る。列の数がシートによってちがっても同じ書き方ですむ。
 
-| シート | 1 回目に返るもの | 回数 |
-|---|---|---|
-| カテゴリ別（金額が B 列だけ） | `(B2,)` | 6 |
-| 月別（金額が B〜D 列） | `(B2, C2, D2)` | 6 |
+| シート                        | 1 回目に返るもの | 回数 |
+| ----------------------------- | ---------------- | ---- |
+| カテゴリ別（金額が B 列だけ） | `(B2,)`        | 6    |
+| 月別（金額が B〜D 列）        | `(B2, C2, D2)` | 6    |
 
 ```python
 for row in ws.iter_rows(min_row=2, min_col=2):
@@ -147,4 +151,74 @@ for cell in ws[1]:
 ```python
 ws.column_dimensions["A"].width = 12
 ws.column_dimensions["D"].width = 20
+```
+
+## create_sheet：シートを足す
+
+**結論**：`ws = wb.create_sheet("グラフ")` で、いちばん後ろに新しいシートができる。返り値がそのシート。
+
+**理由**：グラフは集計シートの上に重ねず、専用のシートに置くと見やすい。作ったシートは `wb["グラフ"]` でも取り出せるが、返り値をそのまま使えば 1 行ですむ。
+
+```python
+wb.sheetnames            # ['一覧', 'カテゴリ別', '月別']
+ws = wb.create_sheet("グラフ")
+wb.sheetnames            # ['一覧', 'カテゴリ別', '月別', 'グラフ']
+```
+
+## Reference：グラフに渡すセルの範囲
+
+**結論**：`Reference(シート, min_col=, max_col=, min_row=, max_row=)` で「どのシートのどの範囲か」を指す。値はコピーせず、住所だけを持つ。
+
+**理由**：Excel のグラフは「セルの範囲を見て描く」しくみ。openpyxl のグラフにも数値ではなく範囲を渡す。`max_col` を省くと `min_col` の 1 列だけになる。
+
+| 渡すもの             | カテゴリ別シートでの範囲 | 書き方                                                        |
+| -------------------- | ------------------------ | ------------------------------------------------------------- |
+| データ（見出しこみ） | `B1:B7`                | `Reference(src, min_col=2, min_row=1, max_row=src.max_row)` |
+| ラベル（見出しなし） | `A2:A7`                | `Reference(src, min_col=1, min_row=2, max_row=src.max_row)` |
+
+```python
+from openpyxl.chart import Reference
+
+src = wb["カテゴリ別"]
+data = Reference(src, min_col=2, min_row=1, max_row=src.max_row)
+print(data)   # 'カテゴリ別'!$B$1:$B$7
+```
+
+## PieChart・BarChart：グラフを作る
+
+**結論**：グラフを作って、`add_data(データ, titles_from_data=True)` で数値を、`set_categories(ラベル)` で項目名を渡す。
+
+**理由**：グラフは「数値（系列）」と「項目名（カテゴリ）」の 2 つでできている。`titles_from_data=True` にすると、データの 1 行目を系列の名前（凡例）として使い、2 行目からを数値にする。そのためデータは**見出しの行から**、ラベルは**2 行目から**にする。
+
+| データの始まり | `titles_from_data` | 系列の名前           | 数値の範囲                        |
+| -------------- | -------------------- | -------------------- | --------------------------------- |
+| 1 行目         | `True`             | `B1`（金額）       | `B2:B7`（正しい）               |
+| 2 行目         | `True`             | `B2`（交通の金額） | `B3:B7`（交通が消える）         |
+| 1 行目         | `False`            | なし                 | `B1:B7`（見出しが数値に混ざる） |
+
+| グラフ                           | 向いている表       | 1 列 =                                         |
+| -------------------------------- | ------------------ | ---------------------------------------------- |
+| `PieChart`（円）               | カテゴリ別（1 列） | 円 1 つ                                        |
+| `BarChart`（棒、ふつうは縦棒） | 月別（何列でも）   | 色ちがいの棒 1 組（2026-10・2026-11・2026-12） |
+
+```python
+from openpyxl.chart import BarChart, PieChart
+
+pie = PieChart()
+pie.title = "カテゴリ別"          # 付けなければタイトルなし
+pie.add_data(data, titles_from_data=True)
+pie.set_categories(cats)
+
+bar = BarChart()                  # 月別は min_col=2, max_col=src.max_column で 3 列ぶん渡す
+```
+
+## add_chart：グラフをシートに貼る
+
+**結論**：`ws.add_chart(グラフ, "A1")` で、そのセルを左上の角にしてグラフを貼る。
+
+**理由**：グラフはセルの中に入るのではなく、シートの上に浮いている。セル番地は「どこに置くか」の目印。大きさはもともと幅 15cm・高さ 7.5cm（`chart.width` / `chart.height`）で、ふつうの列幅だと 9 列ほど、行なら 15 行ほどにかかる。2 つ並べるなら、重ならないように離して置く。
+
+```python
+ws.add_chart(pie, "A1")
+ws.add_chart(bar, "J1")    # 右に並べる（または "A17" で下に並べる）
 ```
