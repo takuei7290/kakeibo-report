@@ -16,6 +16,7 @@ openpyxl 3.1.5 で動かして確かめた内容。
 - [PieChart・BarChart：グラフを作る](#piechartbarchartグラフを作る)
 - [add_chart：グラフをシートに貼る](#add_chartグラフをシートに貼る)
 - [棒グラフの軸が出ない：delete = False](#棒グラフの軸が出ないdelete--false)
+- [条件付き書式：CellIsRule と conditional_formatting.add](#条件付き書式cellisrule-と-conditional_formattingadd)
 
 ## Workbook・Worksheet・Cell
 
@@ -240,4 +241,42 @@ bar.set_categories(cats)
 bar.x_axis.delete = False
 bar.y_axis.delete = False
 ws.add_chart(bar, "A17")
+```
+
+## 条件付き書式：CellIsRule と conditional_formatting.add
+
+**結論**：`CellIsRule(operator=..., formula=[基準], font=..., fill=...)` で「ルール」を作り、`ws.conditional_formatting.add("B4:D4", ルール)` で範囲に貼る。条件に合うセルだけ、Excel が開いたときに色を付ける。
+
+**理由**：Step 4 の `cell.font = ...` は「このセルを赤く塗る」と Python で決めてしまう。条件付き書式は「5000 より大きければ赤」という**ルールだけ**をファイルに書き、判定は Excel がする。だから Excel で数字を直すと、色も自動で変わる。
+
+| 引数 | 意味 | 例 |
+|---|---|---|
+| `operator` | 比べ方 | `"greaterThan"`（より大きい）、`"greaterThanOrEqual"`（以上）、`"lessThan"`、`"between"` など |
+| `formula` | 比べる相手。**リスト**で渡す | `[5000]`（中で文字列 `"5000"` になる） |
+| `font` | 合ったときの文字 | `Font(color="9C0006")`（濃い赤） |
+| `fill` | 合ったときの塗りつぶし | `PatternFill(bgColor="FFC7CE")`（薄い赤） |
+
+- 塗りつぶしは Step 4 の `fgColor` + `fill_type="solid"` ではなく、**`bgColor` だけ**を指定する。Excel 自身の「濃い赤の文字、明るい赤の背景」も同じ形で保存されている
+- 1 つのルールが持てる基準は 1 つだけ。カテゴリごとに予算が違うなら、**行ごとに 1 ルール**を貼る
+- 保存して `load_workbook` で開き直しても、ルールは残る
+
+```python
+from openpyxl.formatting.rule import CellIsRule
+from openpyxl.styles import Font, PatternFill
+
+rule = CellIsRule(
+    operator="greaterThan",
+    formula=[5000],
+    font=Font(color="9C0006"),
+    fill=PatternFill(bgColor="FFC7CE"),
+)
+ws.conditional_formatting.add("B4:D4", rule)   # 娯楽の行の 3 か月ぶん
+```
+
+行の範囲の文字列は、行のはじめと終わりのセルの `coordinate` からも作れる。
+
+```python
+for row in ws.iter_rows(min_row=2):
+    # row[0] は A 列（カテゴリ名）、row[1] 〜 row[-1] が金額
+    rng = f"{row[1].coordinate}:{row[-1].coordinate}"   # "B4:D4" など
 ```
