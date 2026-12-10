@@ -7,6 +7,7 @@ openpyxl 3.1.5 で動かして確かめた内容。
 - [Workbook・Worksheet・Cell](#workbookworksheetcell)
 - [load_workbook と save：開いて、いじって、保存する](#load_workbook-と-save開いていじって保存する)
 - [セルの取り出し方](#セルの取り出し方)
+- [iter_rows：範囲を 1 行ずつ回す](#iter_rows範囲を-1-行ずつ回す)
 - [number_format：表示の形を変える](#number_format表示の形を変える)
 - [Font と PatternFill：文字と塗りつぶし](#font-と-patternfill文字と塗りつぶし)
 - [column_dimensions：列幅](#column_dimensions列幅)
@@ -27,6 +28,13 @@ openpyxl 3.1.5 で動かして確かめた内容。
 wb.sheetnames      # ['一覧', 'カテゴリ別', '月別']
 ws = wb["一覧"]
 ws["A1"].value     # '日付'
+```
+
+全シートに同じことをするときは、シート名を書かずに `wb.worksheets`（Worksheet のリスト）を回す。
+
+```python
+for ws in wb.worksheets:   # 一覧 → カテゴリ別 → 月別
+    print(ws.title)
 ```
 
 ## load_workbook と save：開いて、いじって、保存する
@@ -65,6 +73,25 @@ for cell in ws["C"][1:]:    # C2 から下
     print(cell.value)
 ```
 
+**注意**：`ws["日付"]` のように見出しの名前では取り出せない（`ValueError: 日付 is not a valid coordinate or range`）。pandas の `df["日付"]` は列名だが、openpyxl の `ws["..."]` は Excel の住所（`A`、`A1` など）。
+
+## iter_rows：範囲を 1 行ずつ回す
+
+**結論**：`ws.iter_rows(min_row=2, min_col=2)` で「2 行目から下 × B 列から右」を 1 行ずつ取り出せる。1 行はセルのタプルなので、for を 2 段にする。
+
+**理由**：何行・何列あるかを書かなくても、`max_row` / `max_col` を省くとデータの最後まで自動で回る。列の数がシートによってちがっても同じ書き方ですむ。
+
+| シート | 1 回目に返るもの | 回数 |
+|---|---|---|
+| カテゴリ別（金額が B 列だけ） | `(B2,)` | 6 |
+| 月別（金額が B〜D 列） | `(B2, C2, D2)` | 6 |
+
+```python
+for row in ws.iter_rows(min_row=2, min_col=2):
+    for cell in row:
+        cell.number_format = '"¥"#,##0'
+```
+
 ## number_format：表示の形を変える
 
 **結論**：セルの `number_format` に書式の文字列を入れると、値はそのままで見え方だけ変わる。
@@ -100,6 +127,15 @@ from openpyxl.styles import Font, PatternFill
 
 ws["A1"].font = Font(bold=True, color="FFFFFF")
 ws["A1"].fill = PatternFill(fill_type="solid", fgColor="4472C4")
+```
+
+書きかえ禁止の部品なので、1 回作って定数にしておけば、何個のセルに代入してもよい。
+
+```python
+HEADER_FONT = Font(bold=True, color="FFFFFF")
+
+for cell in ws[1]:
+    cell.font = HEADER_FONT
 ```
 
 ## column_dimensions：列幅
